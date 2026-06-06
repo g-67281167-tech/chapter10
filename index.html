@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chapter 10: Electromagnet Flashcard Game</title>
+<style>
+:root {
+  --bg1:#172554; --bg2:#0f766e; --card:#ffffff; --accent:#f59e0b; --text:#0f172a; --muted:#64748b; --good:#16a34a; --bad:#dc2626;
+}
+* { box-sizing: border-box; }
+body { margin:0; min-height:100vh; font-family: Arial, Helvetica, sans-serif; background: linear-gradient(135deg,var(--bg1),var(--bg2)); color:var(--text); display:flex; flex-direction:column; }
+header { color:white; text-align:center; padding:24px 16px 12px; }
+header h1 { margin:0; font-size:clamp(26px,4vw,44px); letter-spacing:.5px; }
+header p { margin:8px 0 0; opacity:.92; }
+.container { width:min(1050px,94vw); margin:0 auto 18px; background:rgba(255,255,255,.96); border-radius:24px; box-shadow:0 20px 60px rgba(0,0,0,.25); padding:18px; }
+.topbar { display:grid; grid-template-columns: 1fr auto auto auto; gap:10px; align-items:center; }
+select, button { border:0; border-radius:12px; padding:11px 14px; font-weight:700; font-size:14px; }
+select { background:#e2e8f0; color:#0f172a; min-width:210px; }
+button { background:#0f766e; color:white; cursor:pointer; box-shadow:0 4px 0 rgba(0,0,0,.15); }
+button:hover { filter:brightness(1.06); transform:translateY(-1px); }
+button.secondary { background:#334155; }
+button.warn { background:#f59e0b; color:#111827; }
+.stats { display:grid; grid-template-columns: repeat(4,1fr); gap:10px; margin:16px 0; }
+.stat { background:#f8fafc; border:1px solid #e2e8f0; border-radius:16px; padding:12px; text-align:center; }
+.stat strong { display:block; font-size:22px; }
+.mode { display:none; }
+.mode.active { display:block; }
+.flashcard-wrap { perspective:1000px; min-height:360px; display:flex; align-items:center; justify-content:center; }
+.card { width:min(720px,100%); min-height:330px; position:relative; transform-style:preserve-3d; transition:transform .55s; cursor:pointer; }
+.card.flipped { transform:rotateY(180deg); }
+.face { position:absolute; inset:0; backface-visibility:hidden; border-radius:24px; padding:26px; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center; border:3px solid #e2e8f0; background:linear-gradient(180deg,#ffffff,#f8fafc); }
+.face.back { transform:rotateY(180deg); background:linear-gradient(180deg,#fffbeb,#ffffff); border-color:#fbbf24; }
+.badge { position:absolute; top:18px; left:18px; background:#dbeafe; color:#1e3a8a; border-radius:999px; padding:7px 12px; font-size:13px; font-weight:700; }
+.counter { position:absolute; top:18px; right:18px; color:#64748b; font-weight:700; }
+.label { text-transform:uppercase; color:#64748b; font-size:13px; font-weight:800; letter-spacing:1px; margin-bottom:10px; }
+.question { font-size:clamp(24px,3.2vw,35px); line-height:1.25; font-weight:800; }
+.answer { font-size:clamp(21px,2.5vw,30px); line-height:1.35; font-weight:700; color:#1f2937; }
+.controls { display:flex; justify-content:center; gap:10px; flex-wrap:wrap; margin-top:16px; }
+.progress { height:12px; background:#e2e8f0; border-radius:999px; overflow:hidden; margin-top:14px; }
+.progress span { display:block; height:100%; width:0%; background:linear-gradient(90deg,#22c55e,#f59e0b); transition:.3s; }
+.quiz-box { background:#f8fafc; border-radius:20px; padding:22px; border:1px solid #e2e8f0; }
+.quiz-question { font-size:24px; font-weight:800; margin-bottom:16px; }
+.options { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.option { background:white; border:2px solid #e2e8f0; color:#0f172a; text-align:left; min-height:62px; box-shadow:none; }
+.option.correct { border-color:#16a34a; background:#dcfce7; }
+.option.wrong { border-color:#dc2626; background:#fee2e2; }
+.feedback { margin-top:14px; min-height:26px; font-weight:800; }
+.review-list { margin-top:14px; max-height:260px; overflow:auto; padding:0 8px; }
+.review-item { background:#fff7ed; border:1px solid #fed7aa; border-radius:12px; padding:10px; margin:8px 0; }
+footer { margin-top:auto; text-align:center; color:rgba(255,255,255,.82); padding:8px 0 10px; font-size:8px; }
+@media (max-width:720px) { .topbar { grid-template-columns:1fr; } .stats { grid-template-columns:1fr 1fr; } .options { grid-template-columns:1fr; } .container { padding:12px; } }
+@media print { body { background:white; } .container { box-shadow:none; } button, select, .topbar, .controls { display:none; } footer { color:#000; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Chapter 10: Electromagnet</h1>
+  <p>Form 5 Physics Flashcards - Interactive Flashcard Game</p>
+</header>
+<main class="container">
+  <div class="topbar">
+    <select id="categorySelect" onchange="changeCategory()"></select>
+    <button onclick="showMode('flash')">Flashcards</button>
+    <button class="secondary" onclick="showMode('quiz')">Quiz Mode</button>
+    <button class="warn" onclick="shuffleCards()">Shuffle</button>
+  </div>
+  <div class="stats">
+    <div class="stat"><strong id="totalCount">0</strong>Total Cards</div>
+    <div class="stat"><strong id="knownCount">0</strong>I Know</div>
+    <div class="stat"><strong id="reviewCount">0</strong>Need Review</div>
+    <div class="stat"><strong id="quizScore">0</strong>Quiz Score</div>
+  </div>
+  <section id="flashMode" class="mode active">
+    <div class="flashcard-wrap">
+      <div id="card" class="card" onclick="flipCard()">
+        <div class="face front">
+          <div class="badge" id="cardCategory">Category</div><div class="counter" id="cardCounter">1/1</div>
+          <div class="label">Front / Question</div>
+          <div id="frontText" class="question"></div>
+        </div>
+        <div class="face back">
+          <div class="badge" id="cardCategoryBack">Category</div><div class="counter" id="cardCounterBack">1/1</div>
+          <div class="label">Back / Answer</div>
+          <div id="backText" class="answer"></div>
+        </div>
+      </div>
+    </div>
+    <div class="controls">
+      <button class="secondary" onclick="prevCard(event)">Previous</button>
+      <button onclick="flipCard(event)">Flip Card</button>
+      <button onclick="markKnown(event)">I Know</button>
+      <button class="warn" onclick="markReview(event)">Need Review</button>
+      <button class="secondary" onclick="nextCard(event)">Next</button>
+    </div>
+    <div class="progress"><span id="progressBar"></span></div>
+    <div class="review-list" id="reviewList"></div>
+  </section>
+  <section id="quizMode" class="mode">
+    <div class="quiz-box">
+      <div class="quiz-question" id="quizQuestion"></div>
+      <div class="options" id="quizOptions"></div>
+      <div class="feedback" id="feedback"></div>
+      <div class="controls"><button onclick="newQuizQuestion()">Next Quiz Question</button></div>
+    </div>
+  </section>
+</main>
+<footer>dibangunkan oleh Alan Kho</footer>
+<script>
+const allCards = [{"category": "Overview", "front": "What is the main idea of electromagnetism?", "back": "Electric current can produce a magnetic field, and changing magnetic flux can produce an induced emf or current."}, {"category": "Overview", "front": "What is an electromagnet?", "back": "A temporary magnet produced when current flows through a conductor or coil."}, {"category": "Overview", "front": "What happens when current flows through a wire?", "back": "A magnetic field is produced around the wire."}, {"category": "Overview", "front": "What is magnetic flux?", "back": "Magnetic flux refers to the magnetic field passing through an area or coil."}, {"category": "Overview", "front": "What is the relationship between current and magnetic field strength?", "back": "A larger current produces a stronger magnetic field."}, {"category": "Overview", "front": "What is the function of a soft iron core in an electromagnet?", "back": "It increases the magnetic field strength and can be magnetised and demagnetised easily."}, {"category": "Overview", "front": "Why is soft iron used instead of steel in many electromagnets?", "back": "Soft iron loses its magnetism quickly when current stops, while steel tends to retain magnetism."}, {"category": "Overview", "front": "Name two important hand rules in electromagnetism.", "back": "Fleming's left-hand rule and Fleming's right-hand rule."}, {"category": "Overview", "front": "What does a transformer do?", "back": "It changes the voltage of an alternating current supply."}, {"category": "Overview", "front": "What is electromagnetic induction?", "back": "The production of induced emf or induced current when a conductor cuts magnetic flux or when magnetic flux changes."}, {"category": "Electromagnet", "front": "What rule is used to determine the magnetic field direction around a current-carrying wire?", "back": "The right-hand grip rule."}, {"category": "Electromagnet", "front": "In the right-hand grip rule for a straight wire, what does the thumb show?", "back": "The direction of current."}, {"category": "Electromagnet", "front": "In the right-hand grip rule for a straight wire, what do the curled fingers show?", "back": "The direction of the magnetic field around the wire."}, {"category": "Electromagnet", "front": "How can the magnetic field of an electromagnet be made stronger?", "back": "Increase the current, increase the number of turns, or insert a soft iron core."}, {"category": "Electromagnet", "front": "What happens to an electromagnet when the current is switched off?", "back": "It loses most or all of its magnetism."}, {"category": "Electromagnet", "front": "Why is an electromagnet called a temporary magnet?", "back": "Its magnetism can be switched on and off by controlling the current."}, {"category": "Electromagnet", "front": "What is the magnetic field pattern around a current-carrying straight wire?", "back": "Concentric circles around the wire."}, {"category": "Electromagnet", "front": "What is the magnetic field pattern inside a solenoid?", "back": "A strong, almost uniform magnetic field similar to a bar magnet."}, {"category": "Electromagnet", "front": "How do you find the north pole of a solenoid using the right-hand grip rule?", "back": "Curl the fingers in the direction of current around the coil; the thumb points to the north pole."}, {"category": "Electromagnet", "front": "What happens to the magnetic field if the current direction is reversed?", "back": "The direction of the magnetic field is reversed."}, {"category": "Electromagnet", "front": "What happens to the poles of a solenoid if the current direction is reversed?", "back": "The north and south poles change places."}, {"category": "Electromagnet", "front": "Why does increasing the number of turns increase the strength of an electromagnet?", "back": "More turns produce more magnetic field lines, making the magnetic field stronger."}, {"category": "Electromagnet", "front": "Why is a soft iron core useful in a relay?", "back": "It becomes magnetised when current flows and attracts the armature to close or open contacts."}, {"category": "Electromagnet", "front": "What is one advantage of using electromagnets in devices?", "back": "They can be controlled by switching the current on or off."}, {"category": "Applications", "front": "Name three applications of electromagnets shown in the chapter.", "back": "Electric bell, relay, telephone receiver, and circuit breaker."}, {"category": "Applications", "front": "In an electric bell, what happens when current flows through the coil?", "back": "The soft iron core becomes an electromagnet and attracts the armature."}, {"category": "Applications", "front": "In an electric bell, what does the armature do?", "back": "It moves toward the electromagnet and strikes the gong."}, {"category": "Applications", "front": "Why does an electric bell keep ringing repeatedly?", "back": "The contact opens and closes repeatedly, switching the electromagnet on and off."}, {"category": "Applications", "front": "What happens in an electric bell when the contact opens?", "back": "Current stops, the electromagnet loses magnetism, and the spring returns the armature to its original position."}, {"category": "Applications", "front": "What is the function of a relay?", "back": "A relay uses a small current to switch on or control a larger current circuit."}, {"category": "Applications", "front": "Why is a relay useful?", "back": "It allows a low-current control circuit to operate a high-current circuit safely."}, {"category": "Applications", "front": "What happens when the input circuit of a relay is switched on?", "back": "The soft iron core is magnetised and attracts the armature."}, {"category": "Applications", "front": "What happens to the output circuit when the relay armature is attracted?", "back": "The contacts close and a larger current flows through the output circuit."}, {"category": "Applications", "front": "How does an electromagnet operate in a telephone receiver?", "back": "A varying current produces a varying magnetic field that vibrates a diaphragm to produce sound."}, {"category": "Applications", "front": "Why does the diaphragm in a telephone receiver vibrate?", "back": "It is attracted by a varying magnetic force from the electromagnet."}, {"category": "Applications", "front": "What is the function of a circuit breaker?", "back": "It acts as an automatic switch that opens a circuit when the current is too large."}, {"category": "Applications", "front": "What happens in a circuit breaker when the current becomes too large?", "back": "The electromagnet becomes stronger and pulls the iron catch to separate the contacts."}, {"category": "Applications", "front": "Why does a circuit breaker protect electrical appliances?", "back": "It stops excessive current from flowing by breaking the circuit."}, {"category": "Applications", "front": "What kind of core is commonly used in the electromagnet of a relay or bell?", "back": "A soft iron core."}, {"category": "Applications", "front": "Why is the armature in an electric bell made of soft iron?", "back": "It can be attracted strongly by the electromagnet and lose magnetism when current stops."}, {"category": "Motor Effect", "front": "What is meant by the motor effect?", "back": "A current-carrying conductor in a magnetic field experiences a force."}, {"category": "Motor Effect", "front": "When is the force on a current-carrying conductor maximum?", "back": "When the conductor is perpendicular to the magnetic field."}, {"category": "Motor Effect", "front": "Which rule is used to determine the direction of force on a current-carrying conductor?", "back": "Fleming's left-hand rule."}, {"category": "Motor Effect", "front": "In Fleming's left-hand rule, what does the thumb represent?", "back": "Force or motion."}, {"category": "Motor Effect", "front": "In Fleming's left-hand rule, what does the first finger represent?", "back": "Magnetic field direction, from north to south."}, {"category": "Motor Effect", "front": "In Fleming's left-hand rule, what does the second finger represent?", "back": "Current direction."}, {"category": "Motor Effect", "front": "What happens to the force if the current is reversed?", "back": "The direction of the force is reversed."}, {"category": "Motor Effect", "front": "What happens to the force if the magnetic field direction is reversed?", "back": "The direction of the force is reversed."}, {"category": "Motor Effect", "front": "How can the force on a current-carrying conductor be increased?", "back": "Use a stronger magnet, increase the current, increase the number of turns, or insert a soft iron core."}, {"category": "Motor Effect", "front": "What is a catapult field?", "back": "A resultant magnetic field formed by combining the field of a current-carrying conductor with the field of a permanent magnet."}, {"category": "Motor Effect", "front": "What does the catapult field cause?", "back": "It causes a force to act on the current-carrying conductor."}, {"category": "Motor Effect", "front": "What is a radial magnetic field?", "back": "A magnetic field with field lines pointing toward or away from the centre of a circle."}, {"category": "Motor Effect", "front": "Why is a radial field useful in a motor?", "back": "It keeps the coil sides nearly perpendicular to the magnetic field, helping to produce a steady turning effect."}, {"category": "Motor Effect", "front": "What can produce a radial magnetic field in a motor?", "back": "A cylindrical soft iron core with curved magnet poles."}, {"category": "Motor Effect", "front": "What is the main energy conversion in an electric motor?", "back": "Electrical energy is converted into kinetic energy."}, {"category": "Motor Effect", "front": "What is the function of the coil in a motor?", "back": "It carries current and experiences forces in the magnetic field, producing rotation."}, {"category": "Motor Effect", "front": "What is torque in a motor?", "back": "The turning effect caused by forces acting on the current-carrying coil."}, {"category": "Motors", "front": "What type of ring is used in a DC motor?", "back": "A split-ring commutator."}, {"category": "Motors", "front": "What is the function of a split-ring commutator in a DC motor?", "back": "It reverses the current in the coil every half turn so the coil continues rotating in the same direction."}, {"category": "Motors", "front": "What type of ring is used in an AC motor?", "back": "Slip rings."}, {"category": "Motors", "front": "What is the function of slip rings in an AC motor?", "back": "They allow alternating current to flow into the rotating coil."}, {"category": "Motors", "front": "What does the speed of rotation of an AC motor depend on?", "back": "The frequency of the alternating current supply."}, {"category": "Motors", "front": "How can the speed or force of rotation of a DC motor be increased?", "back": "Increase magnet strength, current, number of turns, or insert a soft iron core."}, {"category": "Motors", "front": "What is the role of brushes in a motor?", "back": "They maintain electrical contact between the external circuit and the rotating coil."}, {"category": "Motors", "front": "Why does a motor coil rotate in a magnetic field?", "back": "Opposite forces act on the two sides of the current-carrying coil, producing a turning effect."}, {"category": "Motors", "front": "What happens to a DC motor if the battery terminals are reversed?", "back": "The direction of rotation reverses."}, {"category": "Motors", "front": "What happens if the magnet poles in a DC motor are reversed?", "back": "The direction of rotation reverses."}, {"category": "Motors", "front": "Why is a split ring needed instead of a complete ring in a DC motor?", "back": "It reverses the current at the correct time to maintain continuous rotation."}, {"category": "Motors", "front": "What is one difference between a DC motor and an AC motor?", "back": "A DC motor commonly uses a split ring, while an AC motor uses slip rings."}, {"category": "Electromagnetic Induction", "front": "What is electromagnetic induction?", "back": "The production of induced emf or induced current due to a changing magnetic flux."}, {"category": "Electromagnetic Induction", "front": "What happens when a conductor cuts magnetic flux?", "back": "An emf is induced; if the circuit is complete, an induced current flows."}, {"category": "Electromagnetic Induction", "front": "Which rule gives the direction of induced current?", "back": "Fleming's right-hand rule."}, {"category": "Electromagnetic Induction", "front": "In Fleming's right-hand rule, what does the thumb represent?", "back": "Motion of the conductor."}, {"category": "Electromagnetic Induction", "front": "In Fleming's right-hand rule, what does the first finger represent?", "back": "Magnetic field direction."}, {"category": "Electromagnetic Induction", "front": "In Fleming's right-hand rule, what does the second finger represent?", "back": "Induced current direction."}, {"category": "Electromagnetic Induction", "front": "State Faraday's law in simple words.", "back": "The magnitude of induced emf or current is proportional to the rate of change of magnetic flux."}, {"category": "Electromagnetic Induction", "front": "How can the magnitude of induced current be increased?", "back": "Increase the speed of relative motion, use a stronger magnet, increase the number of turns, or use a soft iron core."}, {"category": "Electromagnetic Induction", "front": "Why does moving a magnet faster into a coil increase induced current?", "back": "It increases the rate of change of magnetic flux."}, {"category": "Electromagnetic Induction", "front": "Why does increasing the number of turns increase induced emf?", "back": "More turns cut more magnetic flux, increasing the induced emf."}, {"category": "Electromagnetic Induction", "front": "What does Lenz's law state?", "back": "The induced current flows in a direction that opposes the change causing it."}, {"category": "Electromagnetic Induction", "front": "What conservation principle is related to Lenz's law?", "back": "Conservation of energy."}, {"category": "Electromagnetic Induction", "front": "Why must work be done to push a magnet into a coil?", "back": "The induced current produces a magnetic effect that opposes the motion."}, {"category": "Electromagnetic Induction", "front": "What is the energy conversion in electromagnetic induction?", "back": "Mechanical work is converted into electrical energy."}, {"category": "Electromagnetic Induction", "front": "What condition is needed for induced current to flow?", "back": "There must be induced emf and a complete circuit."}, {"category": "Electromagnetic Induction", "front": "What happens if there is no relative motion or no change in magnetic flux?", "back": "No emf is induced."}, {"category": "Electromagnetic Induction", "front": "How does a soft iron core help in electromagnetic induction?", "back": "It increases magnetic flux through the coil."}, {"category": "Generators", "front": "What is the main function of a generator?", "back": "It converts kinetic energy into electrical energy."}, {"category": "Generators", "front": "What principle is used in a generator?", "back": "Electromagnetic induction."}, {"category": "Generators", "front": "What type of current is produced by an AC generator?", "back": "Alternating current."}, {"category": "Generators", "front": "What type of current is produced by a DC generator?", "back": "Direct current."}, {"category": "Generators", "front": "What rings are used in an AC generator?", "back": "Slip rings."}, {"category": "Generators", "front": "What ring is used in a DC generator?", "back": "A split-ring commutator."}, {"category": "Generators", "front": "Why does an AC generator produce alternating current?", "back": "The direction of induced current reverses every half rotation of the coil."}, {"category": "Generators", "front": "How can the output of a generator be increased?", "back": "Rotate the coil faster, use a stronger magnet, increase the number of turns, or use a soft iron core."}, {"category": "Generators", "front": "What is the role of the magnetic field in a generator?", "back": "It provides magnetic flux for the rotating coil to cut."}, {"category": "Generators", "front": "What happens when a coil rotates in a magnetic field?", "back": "The magnetic flux through the coil changes and an emf is induced."}, {"category": "Generators", "front": "At which position is the induced current maximum in a simple generator?", "back": "When the coil cuts magnetic flux at the greatest rate."}, {"category": "Generators", "front": "Why is there no induced current when the coil is not cutting magnetic flux?", "back": "The rate of change of magnetic flux is zero."}, {"category": "Transformers", "front": "What is a transformer?", "back": "A device that changes the voltage of an alternating current supply."}, {"category": "Transformers", "front": "Why does a transformer work only with alternating current?", "back": "Alternating current produces changing magnetic flux, which induces emf in the secondary coil."}, {"category": "Transformers", "front": "What are the main parts of a transformer?", "back": "Primary coil, secondary coil, and soft iron core."}, {"category": "Transformers", "front": "What is the primary coil?", "back": "The coil connected to the input alternating current supply."}, {"category": "Transformers", "front": "What is the secondary coil?", "back": "The coil connected to the output circuit."}, {"category": "Transformers", "front": "What is the function of the soft iron core in a transformer?", "back": "It links magnetic flux from the primary coil to the secondary coil."}, {"category": "Transformers", "front": "What is the transformer turns ratio formula?", "back": "Vp / Vs = Np / Ns."}, {"category": "Transformers", "front": "What does Vp represent in a transformer?", "back": "Primary voltage."}, {"category": "Transformers", "front": "What does Vs represent in a transformer?", "back": "Secondary voltage."}, {"category": "Transformers", "front": "What does Np represent in a transformer?", "back": "Number of turns in the primary coil."}, {"category": "Transformers", "front": "What does Ns represent in a transformer?", "back": "Number of turns in the secondary coil."}, {"category": "Transformers", "front": "What is a step-up transformer?", "back": "A transformer that increases voltage: Vs is greater than Vp and Ns is greater than Np."}, {"category": "Transformers", "front": "What is a step-down transformer?", "back": "A transformer that decreases voltage: Vp is greater than Vs and Np is greater than Ns."}, {"category": "Transformers", "front": "In an ideal transformer, what is the relationship between input power and output power?", "back": "Input power equals output power."}, {"category": "Transformers", "front": "What is the ideal transformer power equation?", "back": "Vp Ip = Vs Is."}, {"category": "Transformers", "front": "What is the formula for electrical power?", "back": "P = VI."}, {"category": "Transformers", "front": "What happens to current when voltage is stepped up for the same power?", "back": "Current decreases."}, {"category": "Transformers", "front": "What happens to current when voltage is stepped down for the same power?", "back": "Current increases."}, {"category": "Transformers", "front": "What is transformer efficiency?", "back": "Efficiency = (output power / input power) x 100 percent."}, {"category": "Transformers", "front": "Why is transformer efficiency less than 100 percent in real life?", "back": "Some energy is lost as heat, eddy currents, magnetisation losses, and magnetic flux leakage."}, {"category": "Transformer Losses", "front": "How can resistance loss in transformer wires be reduced?", "back": "Use thick copper wire."}, {"category": "Transformer Losses", "front": "What causes eddy current loss in a transformer core?", "back": "Induced currents circulate in the iron core and produce heat."}, {"category": "Transformer Losses", "front": "How can eddy current loss be reduced?", "back": "Use a laminated soft iron core."}, {"category": "Transformer Losses", "front": "How can magnetic leakage be reduced?", "back": "Wind the secondary coil on top of or close to the primary coil on a soft iron core."}, {"category": "Transformer Losses", "front": "Why is soft iron used for the core of a transformer?", "back": "It is easily magnetised and demagnetised, reducing energy loss."}, {"category": "Transformer Losses", "front": "What is meant by power loss in a transformer?", "back": "Energy lost mainly as heat and incomplete magnetic flux transfer."}, {"category": "Transformer Losses", "front": "Why are transformer cores laminated?", "back": "To reduce eddy currents and heating in the core."}, {"category": "Transformer Losses", "front": "Why are copper wires used in transformer coils?", "back": "Copper has low resistance, reducing heating loss."}, {"category": "Transformer Losses", "front": "What is magnetic flux leakage?", "back": "Some magnetic field lines do not link the primary and secondary coils."}, {"category": "Transformer Losses", "front": "What design helps reduce magnetic flux leakage?", "back": "A closed soft iron core with coils wound close together."}, {"category": "Electrical Transmission", "front": "Why is electrical energy transmitted at high voltage?", "back": "High voltage reduces current for the same power, reducing power loss in cables."}, {"category": "Electrical Transmission", "front": "What formula shows power loss in transmission cables?", "back": "Power loss = I^2 R."}, {"category": "Electrical Transmission", "front": "Why does reducing current reduce power loss greatly?", "back": "Because power loss is proportional to the square of current."}, {"category": "Electrical Transmission", "front": "Which transformer is used at a power station before long-distance transmission?", "back": "A step-up transformer."}, {"category": "Electrical Transmission", "front": "What is the function of a step-up transformer in the National Grid?", "back": "It increases voltage and decreases current to reduce power loss."}, {"category": "Electrical Transmission", "front": "Which transformer is used near homes and users?", "back": "A step-down transformer."}, {"category": "Electrical Transmission", "front": "What is the function of a step-down transformer in the National Grid?", "back": "It reduces voltage to a safer and suitable value for users."}, {"category": "Electrical Transmission", "front": "What is the National Grid Network?", "back": "A system used to transmit electrical energy from power stations to consumers."}, {"category": "Electrical Transmission", "front": "For a fixed power, what is the relation between current and voltage?", "back": "I = P / V, so increasing voltage decreases current."}, {"category": "Electrical Transmission", "front": "Why are thick cables useful in transmission?", "back": "They have lower resistance, which reduces power loss."}, {"category": "Formula", "front": "Write the transformer voltage-turns ratio.", "back": "Vp / Vs = Np / Ns."}, {"category": "Formula", "front": "Write the ideal transformer power equation.", "back": "Vp Ip = Vs Is."}, {"category": "Formula", "front": "Write the electrical power formula.", "back": "P = VI."}, {"category": "Formula", "front": "Write the cable power loss formula.", "back": "P_loss = I^2 R."}, {"category": "Formula", "front": "Write the transformer efficiency formula.", "back": "Efficiency = (output power / input power) x 100 percent."}, {"category": "Formula", "front": "What does Ns > Np mean for a transformer?", "back": "The transformer is a step-up transformer."}, {"category": "Formula", "front": "What does Np > Ns mean for a transformer?", "back": "The transformer is a step-down transformer."}, {"category": "Formula", "front": "If Vs is greater than Vp, what type of transformer is used?", "back": "Step-up transformer."}, {"category": "Formula", "front": "If Vp is greater than Vs, what type of transformer is used?", "back": "Step-down transformer."}, {"category": "Formula", "front": "If voltage increases but power stays the same, what happens to current?", "back": "Current decreases."}];
+let activeCards = [...allCards];
+let index = 0;
+let known = new Set();
+let review = new Set();
+let score = 0;
+let quizCurrent = null;
+function init() {
+  const cats = ['All Categories', ...Array.from(new Set(allCards.map(c=>c.category)))];
+  const sel = document.getElementById('categorySelect');
+  sel.innerHTML = cats.map(c=>`<option value="${c}">${c}</option>`).join('');
+  updateStats(); showCard(); newQuizQuestion();
+}
+function showMode(mode) {
+  document.getElementById('flashMode').classList.toggle('active', mode==='flash');
+  document.getElementById('quizMode').classList.toggle('active', mode==='quiz');
+  if(mode==='quiz') newQuizQuestion();
+}
+function changeCategory() {
+  const cat = document.getElementById('categorySelect').value;
+  activeCards = cat === 'All Categories' ? [...allCards] : allCards.filter(c=>c.category===cat);
+  index = 0; showCard(); updateStats(); newQuizQuestion();
+}
+function shuffleCards() {
+  for(let i=activeCards.length-1;i>0;i--) { const j=Math.floor(Math.random()*(i+1)); [activeCards[i],activeCards[j]]=[activeCards[j],activeCards[i]]; }
+  index = 0; showCard();
+}
+function cardId(c) { return `${c.category}|${c.front}`; }
+function showCard() {
+  if(activeCards.length===0) return;
+  const c = activeCards[index];
+  document.getElementById('card').classList.remove('flipped');
+  document.getElementById('frontText').textContent = c.front;
+  document.getElementById('backText').textContent = c.back;
+  document.getElementById('cardCategory').textContent = c.category;
+  document.getElementById('cardCategoryBack').textContent = c.category;
+  document.getElementById('cardCounter').textContent = `${index+1}/${activeCards.length}`;
+  document.getElementById('cardCounterBack').textContent = `${index+1}/${activeCards.length}`;
+  document.getElementById('progressBar').style.width = `${((index+1)/activeCards.length)*100}%`;
+}
+function flipCard(e) { if(e) e.stopPropagation(); document.getElementById('card').classList.toggle('flipped'); }
+function nextCard(e) { if(e) e.stopPropagation(); index = (index + 1) % activeCards.length; showCard(); }
+function prevCard(e) { if(e) e.stopPropagation(); index = (index - 1 + activeCards.length) % activeCards.length; showCard(); }
+function markKnown(e) { if(e) e.stopPropagation(); known.add(cardId(activeCards[index])); review.delete(cardId(activeCards[index])); updateStats(); nextCard(e); }
+function markReview(e) { if(e) e.stopPropagation(); review.add(cardId(activeCards[index])); known.delete(cardId(activeCards[index])); updateStats(); nextCard(e); }
+function updateStats() {
+  document.getElementById('totalCount').textContent = activeCards.length;
+  document.getElementById('knownCount').textContent = known.size;
+  document.getElementById('reviewCount').textContent = review.size;
+  document.getElementById('quizScore').textContent = score;
+  const box = document.getElementById('reviewList');
+  const items = allCards.filter(c=>review.has(cardId(c)));
+  box.innerHTML = items.length ? '<h3>Need Review List</h3>' + items.map(c=>`<div class="review-item"><b>${escapeHtml(c.front)}</b><br>${escapeHtml(c.back)}</div>`).join('') : '';
+}
+function escapeHtml(s) { return s.replace(/[&<>"]/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m])); }
+function newQuizQuestion() {
+  if(activeCards.length < 4) return;
+  document.getElementById('feedback').textContent = '';
+  quizCurrent = activeCards[Math.floor(Math.random()*activeCards.length)];
+  let options = [quizCurrent.back];
+  while(options.length < 4) {
+    const cand = activeCards[Math.floor(Math.random()*activeCards.length)].back;
+    if(!options.includes(cand)) options.push(cand);
+  }
+  options.sort(()=>Math.random()-.5);
+  document.getElementById('quizQuestion').textContent = quizCurrent.front;
+  document.getElementById('quizOptions').innerHTML = options.map(o=>`<button class="option" onclick="checkAnswer(this)">${escapeHtml(o)}</button>`).join('');
+}
+function checkAnswer(btn) {
+  const buttons = Array.from(document.querySelectorAll('.option'));
+  buttons.forEach(b=>b.disabled=true);
+  if(btn.textContent === quizCurrent.back) { btn.classList.add('correct'); document.getElementById('feedback').textContent = 'Correct!'; score++; }
+  else { btn.classList.add('wrong'); document.getElementById('feedback').textContent = 'Review this card.'; buttons.find(b=>b.textContent===quizCurrent.back)?.classList.add('correct'); }
+  updateStats();
+}
+init();
+</script>
+</body>
+</html>
